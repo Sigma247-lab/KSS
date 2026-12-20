@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Калькулятор</title>
+    <!-- Подключение Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Шрифт Inter для чёткой современной типографики -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Базовые настройки для мобильного поведения без случайного зума и выделения */
+        * {
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+        html, body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            overscroll-behavior: none;
+        }
+        /* Скрытие полосы прокрутки дисплея */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Тактильный отклик и подсветка удерживаемой кнопки */
+        .calc-btn {
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            transition: transform 0.08s ease, background-color 0.12s ease, filter 0.12s ease;
+        }
+        .calc-btn:active,
+        .calc-btn.is-pressed {
+            transform: scale(0.93);
+            filter: brightness(1.24);
+        }
+        /* Разрешаем выделение текста только внутри полей ввода (например, при переименовании в архиве) */
+        input, textarea {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+        /* Стилизация встроенного аудиоплеера в тёмной теме */
+        audio {
+            color-scheme: dark;
+            height: 40px;
+            border-radius: 12px;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-white min-h-[100dvh] flex items-center justify-center sm:p-4">
+
+    <!-- Основной контейнер калькулятора -->
+    <main class="w-full h-[100dvh] sm:h-auto sm:max-w-[390px] bg-slate-950 sm:bg-slate-900/95 sm:border sm:border-slate-800 sm:rounded-[2.5rem] sm:shadow-2xl flex flex-col justify-between p-4 pb-6 sm:p-6">
+        
+        <!-- Верхняя часть: Дисплей (без каких-либо индикаторов записи) -->
+        <section class="flex-1 flex flex-col justify-end items-end px-2 pb-3 pt-8 min-h-[140px] sm:min-h-[165px] overflow-hidden">
+            <!-- Строка предыдущего выражения -->
+            <div id="prev-display" class="w-full text-right text-slate-400 text-lg sm:text-xl font-light min-h-[1.75rem] truncate mb-1 tracking-wide"></div>
+            <!-- Основной дисплей -->
+            <div id="main-display-wrapper" class="w-full overflow-x-auto no-scrollbar text-right">
+                <div id="main-display" class="inline-block text-white text-6xl font-light tracking-tight leading-none whitespace-nowrap transition-all duration-100">0</div>
+            </div>
+        </section>
+
+        <!-- Компактная служебная панель под дисплеем: звук слева, удаление символа справа -->
+        <section class="flex items-center justify-between px-1 pb-3 pt-1 border-b border-slate-800/80 mb-3">
+            <!-- Кнопка включения/выключения звука кнопок и DTMF-метки -->
+            <button id="sound-toggle-btn" type="button" aria-label="Переключить звук кнопок" class="calc-btn flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-medium">
+                <!-- Иконка и текст обновляются скриптом -->
+            </button>
+            <!-- Кнопка удаления последнего символа (⌫) -->
+            <button id="backspace-btn" data-action="backspace" data-dtmf="⌫" type="button" aria-label="Удалить последний символ" class="calc-btn px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 text-lg leading-none flex items-center justify-center">
+                ⌫
+            </button>
+        </section>
+
+        <!-- Основная сетка кнопок 4×5 -->
+        <section class="grid grid-cols-4 gap-3 sm:gap-3.5" id="keypad">
+            <!-- Ряд 1: C, ±, %, ÷ -->
+            <button data-action="clear" data-dtmf="C" type="button" class="calc-btn aspect-square rounded-full bg-slate-700 hover:bg-slate-600 text-white text-2xl font-medium flex items-center justify-center shadow-sm">C</button>
+            <button data-action="toggle-sign" data-dtmf="±" type="button" class="calc-btn aspect-square rounded-full bg-slate-700 hover:bg-slate-600 text-white text-2xl font-medium flex items-center justify-center shadow-sm" aria-label="Сменить знак">±</button>
+            <button data-action="percent" data-dtmf="%" type="button" class="calc-btn aspect-square rounded-full bg-slate-700 hover:bg-slate-600 text-white text-2xl font-medium flex items-center justify-center shadow-sm" aria-label="Процент">%</button>
+            <button data-value="÷" data-dtmf="÷" type="button" class="calc-btn aspect-square rounded-full bg-amber-500 hover:bg-amber-400 text-white text-3xl font-medium flex items-center justify-center shadow-sm">÷</button>
+
+            <!-- Ряд 2: 7, 8, 9, × -->
+            <button data-value="7" data-dtmf="7" type="button" class="calc-btn aspect-square rounded-full bg-slate-800 hover:bg-slate-700 text-white text-3xl font-normal flex items-center justify-center shadow-sm">7</button>
+            <button data-value="8" data-dtmf="8" type="button" class="calc-btn aspect-square rounded-full bg-slate-800 hover:bg-slate-700 text-white text-3xl font-normal flex items-center justify-center shadow-sm">8</button>
+            <button data-value="9" data-dtmf="9" type="button" class="calc-btn aspect-square rounded-full bg-slate-800 hover:bg-slate-700 text-white text-3xl font-normal flex items-center justify-center shadow-sm">9</button>
+            <button data-value="×" data-dtmf="×" type="button" class="calc-btn aspect-square rounded-full bg-amber-500 hover:bg-amber-400 text-white text-3xl font-medium flex items-center justify-center shadow-sm">×</button>
+
+            <!-- Ряд 3: 4, 5, 6, − -->
+            <button data-value="4" data-dtmf="4" type="button" class="calc-btn aspect-square rounded-full bg-slate-800 hover:bg-slate-700 text-white text-3xl font-normal flex items-center justify-center shadow-sm">4</button>
+            <button data-value="5" data-dtmf="5" type="button" class="calc-btn aspect-square rounded-full bg-slate-800 hover:bg-slate-700 text-white text-3xl font-normal flex items-center justify-center shadow-sm">5</button>
+            <button data-value="6" data-dtmf="6" type="button" class="calc-btn aspect-square rounded-full bg-slate-800 hover:bg-slate-700 text-white text-3xl font-normal flex items-center justify-center shadow-sm">6</button>
+            <button data-value="−" data-dtmf="−" type="button" class="calc-btn aspect-square rounded-full bg-amber-500 hover:bg-amber-400 text-white text-3xl font-medium flex items-center justify-center shadow-sm">−</button>
+
+            <!-- Ряд 4: 1, 2, 3, + -->
+            <button data-value="1" data-dtmf="1" type="button" class="calc-btn aspect-square rounded-full bg-slate-800 hover:bg-slate-700 text-white text-3xl font-normal flex items-center justify-center shadow-sm">1</button>
+            <button data-value="2" data-dtmf="2" type="button" class="calc-btn aspect-square rounded-full bg-slate-800 hover:bg-slate-700 text-white text-3xl font-normal flex items-center justify-center shadow-sm">2</button>
+            <button data-value="3" data-dtmf="3" type="button" class="calc-btn aspect-square rounded-full bg-slate-800 hover:bg-slate-700 text-white text-3xl font-normal flex items-center justify-center shadow-sm">3</button>
+            <button data-value="+" data-dtmf="+" type="button" class="calc-btn aspect-square rounded-full bg-amber-500 hover:bg-amber-400 text-white text-3xl font-medium flex items-center justify-center shadow-sm">+</button>
+
+            <!-- Ряд 5: #, 0, ., = -->
+            <button data-value="#" data-dtmf="#" type="button" class="calc-btn aspect-square rounded-full bg-slate-800 hover:bg-slate-700 text-white text-3xl font-normal flex items-center justify-center shadow-sm">#</button>
+            <button data-value="0" data-dtmf="0" type="button" class="calc-btn aspect-square rounded-full bg-slate-800 hover:bg-slate-700 text-white text-3xl font-normal flex items-center justify-center shadow-sm">0</button>
+            <button data-value="." data-dtmf="." type="button" class="calc-btn aspect-square rounded-full bg-slate-800 hover:bg-slate-700 text-white text-3xl font-normal flex items-center justify-center shadow-sm">.</button>
+            <button data-action="equals" data-dtmf="=" type="button" class="calc-btn aspect-square rounded-full bg-amber-500 hover:bg-amber-400 text-white text-3xl font-medium flex items-center justify-center shadow-sm">=</button>
+        </section>
+    </main>
+
+    <!-- Полноэкранное модальное окно секретного архива записей -->
+    <div id="archive-modal" class="fixed inset-0 z-50 bg-slate-950/98 backdrop-blur-md hidden flex-col">
+        <!-- Шапка архива -->
+        <header class="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-slate-800 bg-slate-900/90 sticky top-0 z-10">
+            <div>
+                <h1 class="text-lg sm:text-xl font-semibold text-white">Архив записей</h1>
+                <p id="archive-count" class="text-xs text-slate-400 mt-0.5">Загрузка...</p>
+            </div>
+            <button id="close-archive-btn" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-sm font-medium text-white transition">
+                Закрыть
+            </button>
+        </header>
+
+        <!-- Список записей -->
+        <div id="archive-list" class="flex-1 overflow-y-auto p-4 sm:p-6 max-w-2xl w-full mx-auto space-y-4">
+            <!-- Карточки записей рендерятся динамически -->
+        </div>
+    </div>
+
+    <!-- Кастомное окно подтверждения удаления (без использования alert/confirm) -->
+    <div id="delete-confirm-modal" class="fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+            <h2 class="text-lg font-semibold text-white mb-2">Удалить запись?</h2>
+            <p id="delete-confirm-text" class="text-sm text-slate-400 mb-5">Эта запись будет удалена без возможности восстановления.</p>
+            <div class="flex justify-end gap-3">
+                <button id="cancel-delete-btn" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium text-slate-200 transition">
+                    Отмена
+                </button>
+                <button id="confirm-delete-btn" type="button" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-sm font-medium text-white transition">
+                    Удалить
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================================
+           1. ГЕНЕРАТОР ТЕЛЕФОННЫХ ТОНОВ (DTMF) И РАДИЙНОЙ DTMF-МЕТКИ (WEB AUDIO API)
+           ========================================================================= */
+        const DTMF_FREQS = {
+            '1': [697, 1209], '2': [697, 1336], '3': [697, 1477],
+            '4': [770, 1209], '5': [770, 1336], '6': [770, 1477],
+            '7': [852, 1209], '8': [852, 1336], '9': [852, 1477],
+            '.': [941, 1209], '0': [941, 1336], '#': [941, 1477],
+            // Функциональные клавиши — стандартные частоты DTMF (A/B/C/D и *)
+            'C': [697, 1633], '⌫': [697, 1633],
+            '±': [770, 1633], '%': [941, 1209],
+            '÷': [770, 1633], '×': [852, 1633],
+            '−': [852, 1633], '+': [941, 1633],
+            '=': [941, 1633]
+        };
+
+        // Таблица стандартных частот ITU-T DTMF (включая A, B, C, D) для радийной метки
+        const BROADCAST_DTMF_TABLE = {
+            '1': [697, 1209], '2': [697, 1336], '3': [697, 1477], 'A': [697, 1633],
+            '4': [770, 1209], '5': [770, 1336], '6': [770, 1477], 'B': [770, 1633],
+            '7': [852, 1209], '8': [852, 1336], '9': [852, 1477], 'C': [852, 1633],
+            '*': [941, 1209], '0': [941, 1336], '#': [941, 1477], 'D': [941, 1633]
+        };
+
+        const SOUND_MUTE_KEY = 'secret_calc_sound_muted';
+        const soundToggleBtn = document.getElementById('sound-toggle-btn');
+        let isSoundMuted = localStorage.getItem(SOUND_MUTE_KEY) === 'true';
+        let audioCtx = null;
+        let activeTone = null;
+
+        /**
+         * Инициализирует или возобновляет AudioContext при действии пользователя
+         */
+        function ensureAudioContext() {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) return;
+            if (!audioCtx) {
+                audioCtx = new AudioContextClass();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        /**
+         * Обновляет внешний вид кнопки переключения звука
+         */
+        function renderSoundToggleUI() {
+            if (isSoundMuted) {
+                soundToggleBtn.innerHTML = `<span class="text-base leading-none">🔇</span><span>Без звука</span>`;
+                soundToggleBtn.classList.add('text-slate-500');
+                soundToggleBtn.classList.remove('text-slate-200');
+            } else {
+                soundToggleBtn.innerHTML = `<span class="text-base leading-none">🔊</span><span>Звук</span>`;
+                soundToggleBtn.classList.add('text-slate-200');
+                soundToggleBtn.classList.remove('text-slate-500');
+            }
+        }
+
+        soundToggleBtn.addEventListener('click', () => {
+            isSoundMuted = !isSoundMuted;
+            localStorage.setItem(SOUND_MUTE_KEY, String(isSoundMuted));
+            renderSoundToggleUI();
+            if (isSoundMuted) {
+                stopContinuousDTMF(null, true);
+            } else {
+                playDTMF('1');
+            }
+        });
+
+        renderSoundToggleUI();
+
+        /**
+         * Запускает непрерывный двухтональный DTMF-сигнал при удержании клавиши
+         */
+        function startContinuousDTMF(key, source = 'pointer') {
+            if (isSoundMuted) return;
+            const freqs = DTMF_FREQS[key];
+            if (!freqs) return;
+
+            if (activeTone) {
+                stopContinuousDTMF(null, true);
+            }
+
+            try {
+                ensureAudioContext();
+                if (!audioCtx) return;
+
+                const now = audioCtx.currentTime;
+                const osc1 = audioCtx.createOscillator();
+                const osc2 = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+
+                osc1.type = 'sine';
+                osc2.type = 'sine';
+                osc1.frequency.setValueAtTime(freqs[0], now);
+                osc2.frequency.setValueAtTime(freqs[1], now);
+
+                // Мягкая атака 6 мс без щелчков
+                gainNode.gain.setValueAtTime(0.0001, now);
+                gainNode.gain.linearRampToValueAtTime(0.14, now + 0.006);
+
+                osc1.connect(gainNode);
+                osc2.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+
+                osc1.start(now);
+                osc2.start(now);
+
+                activeTone = {
+                    osc1,
+                    osc2,
+                    gainNode,
+                    startedAt: now,
+                    key,
+                    source
+                };
+            } catch (err) {
+                // Игнорируем возможные ограничения аудиоконтекста
+            }
+        }
+
+        /**
+         * Плавно останавливает текущий непрерывный DTMF-тон (затухание 12 мс).
+         * При коротком нажатии гарантирует минимальную длительность звучания 95 мс.
+         */
+        function stopContinuousDTMF(source = null, immediate = false) {
+            if (!activeTone) return;
+            if (source && activeTone.source !== source) return;
+
+            const tone = activeTone;
+            activeTone = null;
+
+            try {
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+                const minDuration = 0.095; // 95 мс минимальная длительность
+                const releaseTime = 0.012; // 12 мс плавное затухание
+
+                const fadeStart = immediate
+                    ? now
+                    : Math.max(now, tone.startedAt + minDuration - releaseTime);
+                const stopAt = fadeStart + releaseTime;
+
+                tone.gainNode.gain.cancelScheduledValues(fadeStart);
+                tone.gainNode.gain.setValueAtTime(
+                    Math.max(0.0001, tone.gainNode.gain.value || 0.14),
+                    fadeStart
+                );
+                tone.gainNode.gain.exponentialRampToValueAtTime(0.0001, stopAt);
+
+                tone.osc1.stop(stopAt + 0.01);
+                tone.osc2.stop(stopAt + 0.01);
+            } catch (err) {
+                // Игнорируем ошибки остановки осцилляторов
+            }
+        }
+
+        /**
+         * Воспроизводит короткий двухтональный DTMF-сигнал (95 мс)
+         */
+        function playDTMF(key) {
+            if (isSoundMuted) return;
+            const freqs = DTMF_FREQS[key];
+            if (!freqs) return;
+
+            try {
+                ensureAudioContext();
+                if (!audioCtx) return;
+
+                const now = audioCtx.currentTime;
+                const duration = 0.095;
+
+                const osc1 = audioCtx.createOscillator();
+                const osc2 = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+
+                osc1.type = 'sine';
+                osc2.type = 'sine';
+                osc1.frequency.setValueAtTime(freqs[0], now);
+                osc2.frequency.setValueAtTime(freqs[1], now);
+
+                gainNode.gain.setValueAtTime(0.0001, now);
+                gainNode.gain.linearRampToValueAtTime(0.14, now + 0.008);
+                gainNode.gain.setValueAtTime(0.14, now + duration - 0.015);
+                gainNode.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+                osc1.connect(gainNode);
+                osc2.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+
+                osc1.start(now);
+                osc2.start(now);
+                osc1.stop(now + duration + 0.01);
+                osc2.stop(now + duration + 0.01);
+            } catch (err) {
+                // Игнорируем возможные ограничения аудиоконтекста
+            }
+        }
+
+        /**
+         * Воспроизводит радийную 5-тоновую DTMF-метку при входе в архив (##2576 + =):
+         * последовательность ['3', '7', '5', '9', 'D'],
+         * длительность каждого тона 55 мс, пауза 32 мс, плавная огибающая 5 мс.
+         */
+        function playRadioDtmfMarker() {
+            if (isSoundMuted) return;
+            try {
+                ensureAudioContext();
+                if (!audioCtx) return;
+
+                const sequence = ['3', '7', '5', '9', 'D'];
+                const now = audioCtx.currentTime;
+                const toneDuration = 0.055;  // 55 мс
+                const pauseDuration = 0.032; // 32 мс
+                const attackTime = 0.005;    // 5 мс
+                const releaseTime = 0.005;   // 5 мс
+
+                sequence.forEach((symbol, index) => {
+                    const freqs = BROADCAST_DTMF_TABLE[symbol];
+                    if (!freqs) return;
+
+                    const start = now + index * (toneDuration + pauseDuration);
+                    const osc1 = audioCtx.createOscillator();
+                    const osc2 = audioCtx.createOscillator();
+                    const gainNode = audioCtx.createGain();
+
+                    osc1.type = 'sine';
+                    osc2.type = 'sine';
+                    osc1.frequency.setValueAtTime(freqs[0], start);
+                    osc2.frequency.setValueAtTime(freqs[1], start);
+
+                    gainNode.gain.setValueAtTime(0.0001, start);
+                    gainNode.gain.linearRampToValueAtTime(0.15, start + attackTime);
+                    gainNode.gain.setValueAtTime(0.15, start + toneDuration - releaseTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.0001, start + toneDuration);
+
+                    osc1.connect(gainNode);
+                    osc2.connect(gainNode);
+                    gainNode.connect(audioCtx.destination);
+
+                    osc1.start(start);
+                    osc2.start(start);
+                    osc1.stop(start + toneDuration + 0.01);
+                    osc2.stop(start + toneDuration + 0.01);
+                });
+            } catch (err) {
+                // Игнорируем ошибки аудио
+            }
+        }
+
+        /* =========================================================================
+           2. АВТОМАТИЧЕСКИЙ ЗАПРОС РАЗРЕШЕНИЯ НА МИКРОФОН В ПЕРВЫЙ РАЗ
+           ========================================================================= */
+        const MIC_AUTO_ASKED_KEY = 'calc_mic_auto_asked';
+        let micAutoRequestInProgress = false;
+        let micFallbackAttached = false;
+
+        /**
+         * Запрашивает доступ к микрофону и сразу же останавливает все дорожки,
+         * чтобы освободить микрофон и убрать индикатор активной записи.
+         * @returns {Promise<boolean>} true, если запрос отработал (разрешено или отклонено пользователем)
+         */
+        async function initMicrophonePermission() {
+            if (micAutoRequestInProgress) return false;
+            if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+                return false;
+            }
+
+            micAutoRequestInProgress = true;
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                // Немедленно останавливаем все дорожки, чтобы микрофон не оставался занят
+                stream.getTracks().forEach(track => {
+                    try { track.stop(); } catch (e) {}
+                });
+                localStorage.setItem(MIC_AUTO_ASKED_KEY, 'true');
+                return true;
+            } catch (err) {
+                // Если пользователь явно отказал или разрешение заблокировано — больше не беспокоим автозапросом
+                if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError' || err.name === 'NotFoundError')) {
+                    localStorage.setItem(MIC_AUTO_ASKED_KEY, 'true');
+                    return true;
+                }
+                return false;
+            } finally {
+                micAutoRequestInProgress = false;
+            }
+        }
+
+        /**
+         * Проверяет статус разрешения на микрофон через Permissions API (если поддерживается)
+         * @returns {Promise<string|null>} 'granted' | 'denied' | 'prompt' | null
+         */
+        async function getMicPermissionState() {
+            if (navigator.permissions && typeof navigator.permissions.query === 'function') {
+                try {
+                    const status = await navigator.permissions.query({ name: 'microphone' });
+                    return status.state;
+                } catch (err) {
+                    return null;
+                }
+            }
+            return null;
+        }
+
+        /**
+         * Вешает одноразовый fallback-слушатель на первое касание/нажатие клавиши,
+         * если браузер не показал окно запроса при загрузке страницы без жеста пользователя.
+         */
+        function attachMicGestureFallback() {
+            if (micFallbackAttached) return;
+            micFallbackAttached = true;
+
+            const onFirstUserGesture = async () => {
+                window.removeEventListener('pointerdown', onFirstUserGesture, true);
+                window.removeEventListener('keydown', onFirstUserGesture, true);
+
+                // Если к этому моменту флаг уже установлен — ничего не делаем
+                if (localStorage.getItem(MIC_AUTO_ASKED_KEY) === 'true') return;
+
+                const state = await getMicPermissionState();
+                if (state === 'granted' || state === 'denied') {
+                    localStorage.setItem(MIC_AUTO_ASKED_KEY, 'true');
+                    return;
+                }
+                // Вызываем один раз без блокировки работы калькулятора
+                initMicrophonePermission();
+            };
+
+            window.addEventListener('pointerdown', onFirstUserGesture, true);
+            window.addEventListener('keydown', onFirstUserGesture, true);
+        }
+
+        /**
+         * Логика автоматического запроса разрешения на микрофон при загрузке страницы
+         */
+        async function handleInitialMicPermission() {
+            if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+                return;
+            }
+
+            const alreadyAsked = localStorage.getItem(MIC_AUTO_ASKED_KEY) === 'true';
+            const state = await getMicPermissionState();
+
+            if (state === 'granted' || state === 'denied') {
+                localStorage.setItem(MIC_AUTO_ASKED_KEY, 'true');
+                return;
+            }
+
+            // Если статус 'prompt' или Permissions API недоступен и флаг ещё не стоит
+            if (state === 'prompt' || (!state && !alreadyAsked)) {
+                // Вешаем fallback на случай, если браузер проигнорирует запрос без жеста пользователя
+                attachMicGestureFallback();
+                await initMicrophonePermission();
+            }
+        }
+
+        window.addEventListener('load', () => {
+            handleInitialMicPermission();
+        });
+
+        /* =========================================================================
+           3. ЛОКАЛЬНАЯ БАЗА ДАННЫХ (INDEXEDDB) ДЛЯ ХРАНЕНИЯ АУДИОЗАПИСЕЙ
+           ========================================================================= */
+        const DB_NAME = 'SecretCalculatorArchiveDB';
+        const DB_VERSION = 1;
+        const STORE_NAME = 'recordings';
+        const COUNTER_KEY = 'secret_calc_recording_counter';
+
+        /**
+         * Открывает базу данных IndexedDB
+         */
+        function openDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+                request.onupgradeneeded = (event) => {
+                    const db = event.target.result;
+                    if (!db.objectStoreNames.contains(STORE_NAME)) {
+                        db.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+                    }
+                };
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        /**
+         * Возвращает следующий порядковый номер записи
+         */
+        function getNextRecordingNumber() {
+            const current = parseInt(localStorage.getItem(COUNTER_KEY) || '0', 10);
+            const next = current + 1;
+            localStorage.setItem(COUNTER_KEY, String(next));
+            return next;
+        }
+
+        /**
+         * Сохраняет новую запись в IndexedDB
+         */
+        async function saveRecordingToDB(record) {
+            const db = await openDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_NAME, 'readwrite');
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.add(record);
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        /**
+         * Получает все записи из IndexedDB (новые сверху)
+         */
+        async function getAllRecordingsFromDB() {
+            const db = await openDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_NAME, 'readonly');
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.getAll();
+                req.onsuccess = () => {
+                    const list = req.result || [];
+                    list.sort((a, b) => b.createdAt - a.createdAt);
+                    resolve(list);
+                };
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        /**
+         * Обновляет название записи в IndexedDB
+         */
+        async function updateRecordingTitleInDB(id, newTitle) {
+            const db = await openDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_NAME, 'readwrite');
+                const store = tx.objectStore(STORE_NAME);
+                const getReq = store.get(id);
+                getReq.onsuccess = () => {
+                    const record = getReq.result;
+                    if (!record) return reject(new Error('Запись не найдена'));
+                    record.title = newTitle;
+                    const putReq = store.put(record);
+                    putReq.onsuccess = () => resolve(true);
+                    putReq.onerror = () => reject(putReq.error);
+                };
+                getReq.onerror = () => reject(getReq.error);
+            });
+        }
+
+        /**
+         * Удаляет запись из IndexedDB по ID
+         */
+        async function deleteRecordingFromDB(id) {
+            const db = await openDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_NAME, 'readwrite');
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.delete(id);
+                req.onsuccess = () => resolve(true);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        /* =========================================================================
+           4. СКРЫТАЯ ЗАПИСЬ ЗВУКА (MEDIARECORDER API)
+           ========================================================================= */
+        let mediaRecorder = null;
+        let mediaStream = null;
+        let audioChunks = [];
+        let isRecording = false;
+        let isStartingRecording = false;
+        let recordingStartTime = 0;
+        let activeMimeType = 'audio/webm';
+
+        /**
+         * Выбирает поддерживаемый браузером MIME-тип для записи аудио
+         */
+        function getSupportedMimeType() {
+            const candidates = [
+                'audio/webm;codecs=opus',
+                'audio/webm',
+                'audio/mp4',
+                'audio/ogg;codecs=opus',
+                'audio/ogg'
+            ];
+            if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) {
+                return '';
+            }
+            for (const type of candidates) {
+                if (MediaRecorder.isTypeSupported(type)) {
+                    return type;
+                }
+            }
+            return '';
+        }
+
+        /**
+         * Освобождает медиапоток микрофона
+         */
+        function cleanupMediaStream() {
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => {
+                    try { track.stop(); } catch (e) {}
+                });
+                mediaStream = null;
+            }
+        }
+
+        /**
+         * Запускает скрытую запись звука (команда ##1794)
+         * @returns {Promise<boolean>} true при успехе, false при ошибке
+         */
+        async function startSecretRecording() {
+            if (isRecording || isStartingRecording) return false;
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+                return false;
+            }
+
+            isStartingRecording = true;
+            try {
+                mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                localStorage.setItem(MIC_AUTO_ASKED_KEY, 'true');
+
+                activeMimeType = getSupportedMimeType();
+                const options = activeMimeType ? { mimeType: activeMimeType } : undefined;
+
+                mediaRecorder = new MediaRecorder(mediaStream, options);
+                audioChunks = [];
+
+                mediaRecorder.ondataavailable = (event) => {
+                    if (event.data && event.data.size > 0) {
+                        audioChunks.push(event.data);
+                    }
+                };
+
+                mediaRecorder.start();
+                isRecording = true;
+                recordingStartTime = Date.now();
+                return true;
+            } catch (err) {
+                cleanupMediaStream();
+                isRecording = false;
+                mediaRecorder = null;
+                return false;
+            } finally {
+                isStartingRecording = false;
+            }
+        }
+
+        /**
+         * Останавливает скрытую запись и сохраняет её в IndexedDB (команда ##4971)
+         * @returns {Promise<boolean>} true при успехе, false при ошибке
+         */
+        function stopSecretRecording() {
+            return new Promise((resolve) => {
+                if (!isRecording || !mediaRecorder || mediaRecorder.state === 'inactive') {
+                    resolve(false);
+                    return;
+                }
+
+                const recorder = mediaRecorder;
+                const durationSec = Math.max(1, Math.round((Date.now() - recordingStartTime) / 1000));
+
+                recorder.onstop = async () => {
+                    try {
+                        const finalMime = recorder.mimeType || activeMimeType || 'audio/webm';
+                        const blob = new Blob(audioChunks, { type: finalMime });
+
+                        cleanupMediaStream();
+                        isRecording = false;
+                        mediaRecorder = null;
+                        audioChunks = [];
+
+                        if (blob.size === 0) {
+                            resolve(false);
+                            return;
+                        }
+
+                        const num = getNextRecordingNumber();
+                        const record = {
+                            number: num,
+                            title: `Запись #${num}`,
+                            blob: blob,
+                            mimeType: finalMime,
+                            duration: durationSec,
+                            createdAt: Date.now()
+                        };
+
+                        await saveRecordingToDB(record);
+                        resolve(true);
+                    } catch (err) {
+                        cleanupMediaStream();
+                        isRecording = false;
+                        mediaRecorder = null;
+                        audioChunks = [];
+                        resolve(false);
+                    }
+                };
+
+                recorder.onerror = () => {
+                    cleanupMediaStream();
+                    isRecording = false;
+                    mediaRecorder = null;
+                    audioChunks = [];
+                    resolve(false);
+                };
+
+                try {
+                    recorder.stop();
+                } catch (err) {
+                    cleanupMediaStream();
+                    isRecording = false;
+                    mediaRecorder = null;
+                    audioChunks = [];
+                    resolve(false);
+                }
+            });
+        }
+
+        /* =========================================================================
+           5. ЛОГИКА КАЛЬКУЛЯТОРА, МАТЕМАТИКА И СЕКРЕТНЫЕ КОМАНДЫ
+           ========================================================================= */
+        const mainDisplay = document.getElementById('main-display');
+        const prevDisplay = document.getElementById('prev-display');
+        const mainDisplayWrapper = document.getElementById('main-display-wrapper');
+
+        let expression = '0';
+        let isStatusOrResult = false; // Флаг, что на экране результат вычисления или код статуса (##7, ##3, ##6)
+
+        const OPERATORS = ['+', '−', '×', '÷'];
+
+        /**
+         * Обновляет текст на дисплее и автоматически подбирает размер шрифта
+         */
+        function updateDisplay() {
+            mainDisplay.textContent = expression;
+            const len = expression.length;
+
+            mainDisplay.classList.remove('text-6xl', 'text-5xl', 'text-4xl', 'text-3xl', 'text-2xl');
+            if (len <= 8) {
+                mainDisplay.classList.add('text-6xl');
+            } else if (len <= 11) {
+                mainDisplay.classList.add('text-5xl');
+            } else if (len <= 15) {
+                mainDisplay.classList.add('text-4xl');
+            } else if (len <= 20) {
+                mainDisplay.classList.add('text-3xl');
+            } else {
+                mainDisplay.classList.add('text-2xl');
+            }
+
+            mainDisplayWrapper.scrollLeft = mainDisplayWrapper.scrollWidth;
+        }
+
+        /**
+         * Очищает дисплей (C)
+         */
+        function clearAll() {
+            expression = '0';
+            prevDisplay.textContent = '';
+            isStatusOrResult = false;
+            updateDisplay();
+        }
+
+        /**
+         * Удаляет последний символ (⌫)
+         */
+        function backspace() {
+            if (isStatusOrResult) {
+                clearAll();
+                return;
+            }
+            if (expression.length <= 1 || expression === 'Ошибка') {
+                expression = '0';
+            } else {
+                expression = expression.slice(0, -1);
+            }
+            updateDisplay();
+        }
+
+        /**
+         * Меняет знак текущего числа (±), не ломая ввод секретных команд с #
+         */
+        function toggleSign() {
+            if (expression.includes('#')) return;
+            if (expression === 'Ошибка') {
+                clearAll();
+                return;
+            }
+
+            isStatusOrResult = false;
+
+            if (expression === '0') {
+                expression = '−';
+                updateDisplay();
+                return;
+            }
+            if (expression === '−') {
+                expression = '0';
+                updateDisplay();
+                return;
+            }
+
+            // Ищем последнее число в выражении (включая возможный ведущий минус)
+            const match = expression.match(/(^|[+−×÷])(−?)(\d*\.?\d+)$/);
+            if (match) {
+                const prefix = expression.slice(0, match.index);
+                const prevOp = match[1];
+                const sign = match[2];
+                const num = match[3];
+
+                if (prevOp === '') {
+                    expression = (sign === '−' ? '' : '−') + num;
+                } else if (prevOp === '+') {
+                    expression = prefix + '−' + num;
+                } else if (prevOp === '−') {
+                    // Если перед минусом был другой оператор (например, 5×−3), убираем минус
+                    if (prefix.length > 0 && OPERATORS.includes(prefix[prefix.length - 1])) {
+                        expression = prefix + num;
+                    } else {
+                        expression = prefix + '+' + num;
+                    }
+                } else {
+                    // После × или ÷
+                    expression = prefix + prevOp + (sign === '−' ? '' : '−') + num;
+                }
+                updateDisplay();
+            }
+        }
+
+        /**
+         * Вычисляет процент (%) для одиночного числа или последнего числа в выражении
+         * Например: 50% -> 0.5, 200+10% -> 200+20, 200−10% -> 200−20, 200×10% -> 200×0.1
+         */
+        function applyPercent() {
+            if (expression.includes('#') || expression === 'Ошибка') return;
+
+            isStatusOrResult = false;
+
+            // Одиночное число
+            const singleMatch = expression.match(/^(−?\d+\.?\d*)$/);
+            if (singleMatch) {
+                const val = parseFloat(singleMatch[1].replace('−', '-'));
+                if (!isNaN(val)) {
+                    const res = formatResult(val / 100);
+                    expression = res.replace('-', '−');
+                    updateDisplay();
+                }
+                return;
+            }
+
+            // Выражение вида <левая часть><оператор><число>
+            const exprMatch = expression.match(/^(.+)([+−×÷])(\d+\.?\d*)$/);
+            if (exprMatch) {
+                const leftPart = exprMatch[1];
+                const op = exprMatch[2];
+                const rightNum = parseFloat(exprMatch[3]);
+                if (isNaN(rightNum)) return;
+
+                let percentValue;
+                if (op === '+' || op === '−') {
+                    const baseVal = evaluateMathExpression(leftPart);
+                    if (baseVal === null) return;
+                    percentValue = baseVal * (rightNum / 100);
+                } else {
+                    percentValue = rightNum / 100;
+                }
+
+                const formatted = formatResult(percentValue).replace('-', '−');
+                expression = leftPart + op + formatted;
+                updateDisplay();
+            }
+        }
+
+        /**
+         * Добавляет символ (цифру, #, точку или оператор) в текущее выражение
+         */
+        function appendValue(val) {
+            if (expression === 'Ошибка') {
+                expression = '0';
+                isStatusOrResult = false;
+            }
+
+            const isOperator = OPERATORS.includes(val);
+
+            // Если на экране был статус команды (##7, ##3, ##6) — начинаем ввод заново
+            if (isStatusOrResult && expression.startsWith('##')) {
+                expression = isOperator ? '0' + val : val;
+                prevDisplay.textContent = '';
+                isStatusOrResult = false;
+                updateDisplay();
+                return;
+            }
+
+            // Если на экране результат вычисления
+            if (isStatusOrResult) {
+                if (isOperator) {
+                    expression += val;
+                } else {
+                    expression = (val === '.') ? '0.' : val;
+                    prevDisplay.textContent = '';
+                }
+                isStatusOrResult = false;
+                updateDisplay();
+                return;
+            }
+
+            // Начальный ноль
+            if (expression === '0') {
+                if (val === '.') {
+                    expression = '0.';
+                } else if (isOperator) {
+                    expression = '0' + val;
+                } else {
+                    expression = val;
+                }
+                updateDisplay();
+                return;
+            }
+
+            const lastChar = expression[expression.length - 1];
+
+            // Защита от двойных операторов
+            if (isOperator && OPERATORS.includes(lastChar)) {
+                expression = expression.slice(0, -1) + val;
+                updateDisplay();
+                return;
+            }
+
+            // Защита от повторной точки в одном числе
+            if (val === '.') {
+                const parts = expression.split(/[+−×÷#]/);
+                const currentNum = parts[parts.length - 1];
+                if (currentNum.includes('.')) return;
+                if (currentNum === '') {
+                    expression += '0.';
+                    updateDisplay();
+                    return;
+                }
+            }
+
+            expression += val;
+            updateDisplay();
+        }
+
+        /**
+         * Безопасно вычисляет математическое выражение
+         * @returns {number|null}
+         */
+        function evaluateMathExpression(expr) {
+            if (!expr || expr.includes('#')) return null;
+
+            // Заменяем визуальные операторы на стандартные JS-операторы
+            let jsExpr = expr
+                .replace(/×/g, '*')
+                .replace(/÷/g, '/')
+                .replace(/−/g, '-');
+
+            // Убираем висячий оператор в конце
+            jsExpr = jsExpr.replace(/[+\-*/.]+$/, '');
+            if (!jsExpr) return null;
+
+            // Разрешаем только безопасные математические символы
+            if (!/^[0-9+\-*/.()\s]+$/.test(jsExpr)) {
+                return null;
+            }
+
+            try {
+                const result = Function(`"use strict"; return (${jsExpr});`)();
+                if (typeof result !== 'number' || !isFinite(result) || isNaN(result)) {
+                    return null;
+                }
+                return result;
+            } catch (err) {
+                return null;
+            }
+        }
+
+        /**
+         * Форматирует числовой результат без хвостов плавающей запятой
+         */
+        function formatResult(num) {
+            const rounded = Math.round((num + Number.EPSILON) * 1e10) / 1e10;
+            return String(rounded);
+        }
+
+        /**
+         * Обрабатывает нажатие кнопки "=": проверяет секретные команды или считает выражение
+         */
+        async function handleEquals() {
+            const cmd = expression.trim();
+
+            // Секретная команда 1: Начать скрытую запись
+            if (cmd === '##1794') {
+                prevDisplay.textContent = '';
+                const ok = await startSecretRecording();
+                expression = ok ? '##7' : '##6';
+                isStatusOrResult = true;
+                updateDisplay();
+                return;
+            }
+
+            // Секретная команда 2: Остановить запись и сохранить
+            if (cmd === '##4971') {
+                prevDisplay.textContent = '';
+                const ok = await stopSecretRecording();
+                expression = ok ? '##3' : '##6';
+                isStatusOrResult = true;
+                updateDisplay();
+                return;
+            }
+
+            // Секретная команда 3: Открыть архив записей (с радийной DTMF-меткой)
+            if (cmd === '##2576') {
+                stopContinuousDTMF(null, true);
+                playRadioDtmfMarker();
+                clearAll();
+                await openArchiveModal();
+                return;
+            }
+
+            // Неизвестная команда с #
+            if (cmd.includes('#')) {
+                prevDisplay.textContent = '';
+                expression = '##6';
+                isStatusOrResult = true;
+                updateDisplay();
+                return;
+            }
+
+            // Обычное математическое вычисление
+            const result = evaluateMathExpression(cmd);
+            if (result === null) {
+                prevDisplay.textContent = cmd;
+                expression = 'Ошибка';
+                isStatusOrResult = true;
+                updateDisplay();
+                return;
+            }
+
+            prevDisplay.textContent = cmd + ' =';
+            expression = formatResult(result).replace('-', '−');
+            isStatusOrResult = true;
+            updateDisplay();
+        }
+
+        /**
+         * Выполняет действие кнопки (мгновенно при нажатии)
+         */
+        function triggerButtonAction(btn) {
+            const action = btn.dataset.action;
+            const value = btn.dataset.value;
+
+            if (action === 'clear') {
+                clearAll();
+            } else if (action === 'backspace') {
+                backspace();
+            } else if (action === 'toggle-sign') {
+                toggleSign();
+            } else if (action === 'percent') {
+                applyPercent();
+            } else if (action === 'equals') {
+                handleEquals();
+            } else if (value !== undefined) {
+                appendValue(value);
+            }
+        }
+
+        /* =========================================================================
+           6. ОБРАБОТКА КАСАНИЙ (POINTER EVENTS) И КЛАВИАТУРЫ С ДОЛГИМ DTMF
+           ========================================================================= */
+        const dtmfButtons = document.querySelectorAll('#keypad button, #backspace-btn');
+        let activePointerButton = null;
+
+        /**
+         * Сбрасывает визуальное состояние удержания кнопки
+         */
+        function releasePointerButton() {
+            if (activePointerButton) {
+                activePointerButton.classList.remove('is-pressed');
+                activePointerButton = null;
+            }
+            stopContinuousDTMF('pointer');
+        }
+
+        dtmfButtons.forEach((btn) => {
+            // Запрещаем системное контекстное меню при долгом нажатии на мобильном
+            btn.addEventListener('contextmenu', (e) => e.preventDefault());
+
+            btn.addEventListener('pointerdown', (e) => {
+                // Игнорируем правую кнопку мыши
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+                const dtmfKey = btn.dataset.dtmf;
+                const isArchiveTrigger = (btn.dataset.action === 'equals' && expression.trim() === '##2576');
+
+                // Запускаем непрерывный DTMF-тон (кроме входа в архив, где сразу звучит радийная метка)
+                if (!isArchiveTrigger && dtmfKey) {
+                    startContinuousDTMF(dtmfKey, 'pointer');
+                }
+
+                // Визуальная подсветка удерживаемой кнопки
+                if (activePointerButton && activePointerButton !== btn) {
+                    activePointerButton.classList.remove('is-pressed');
+                }
+                activePointerButton = btn;
+                btn.classList.add('is-pressed');
+
+                // Мгновенный ввод цифры или действия прямо в момент касания
+                triggerButtonAction(btn);
+            });
+
+            btn.addEventListener('pointerup', releasePointerButton);
+            btn.addEventListener('pointercancel', releasePointerButton);
+            btn.addEventListener('pointerleave', (e) => {
+                if (activePointerButton === btn) {
+                    releasePointerButton();
+                }
+            });
+        });
+
+        // Глобальные предохранители от залипания звука
+        window.addEventListener('pointerup', releasePointerButton);
+        window.addEventListener('pointercancel', releasePointerButton);
+        window.addEventListener('blur', () => {
+            if (activePointerButton) {
+                activePointerButton.classList.remove('is-pressed');
+                activePointerButton = null;
+            }
+            stopContinuousDTMF(null, true);
+        });
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                if (activePointerButton) {
+                    activePointerButton.classList.remove('is-pressed');
+                    activePointerButton = null;
+                }
+                stopContinuousDTMF(null, true);
+            }
+        });
+
+        // Поддержка физической клавиатуры (включая долгое удержание клавиши)
+        const KEY_MAP = {
+            '0': { value: '0', dtmf: '0' },
+            '1': { value: '1', dtmf: '1' },
+            '2': { value: '2', dtmf: '2' },
+            '3': { value: '3', dtmf: '3' },
+            '4': { value: '4', dtmf: '4' },
+            '5': { value: '5', dtmf: '5' },
+            '6': { value: '6', dtmf: '6' },
+            '7': { value: '7', dtmf: '7' },
+            '8': { value: '8', dtmf: '8' },
+            '9': { value: '9', dtmf: '9' },
+            '.': { value: '.', dtmf: '.' },
+            ',': { value: '.', dtmf: '.' },
+            '#': { value: '#', dtmf: '#' },
+            '+': { value: '+', dtmf: '+' },
+            '-': { value: '−', dtmf: '−' },
+            '*': { value: '×', dtmf: '×' },
+            '/': { value: '÷', dtmf: '÷' },
+            '%': { action: 'percent', dtmf: '%' },
+            'Enter': { action: 'equals', dtmf: '=' },
+            '=': { action: 'equals', dtmf: '=' },
+            'Backspace': { action: 'backspace', dtmf: '⌫' },
+            'Escape': { action: 'clear', dtmf: 'C' },
+            'Delete': { action: 'clear', dtmf: 'C' }
+        };
+
+        let activeKeyboardKey = null;
+
+        document.addEventListener('keydown', (e) => {
+            // Не перехватываем ввод, если открыт архив или фокус в текстовом поле
+            if (!archiveModal.classList.contains('hidden')) return;
+            if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+
+            const mapped = KEY_MAP[e.key];
+            if (!mapped) return;
+
+            e.preventDefault();
+
+            // При удержании клавиши не дублируем ввод и звук (игнорируем автоповтор)
+            if (e.repeat) return;
+
+            activeKeyboardKey = e.key;
+            const isArchiveTrigger = (mapped.action === 'equals' && expression.trim() === '##2576');
+
+            if (!isArchiveTrigger && mapped.dtmf) {
+                startContinuousDTMF(mapped.dtmf, 'keyboard');
+            }
+
+            if (mapped.action === 'clear') {
+                clearAll();
+            } else if (mapped.action === 'backspace') {
+                backspace();
+            } else if (mapped.action === 'percent') {
+                applyPercent();
+            } else if (mapped.action === 'equals') {
+                handleEquals();
+            } else if (mapped.value !== undefined) {
+                appendValue(mapped.value);
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (activeKeyboardKey === e.key) {
+                activeKeyboardKey = null;
+                stopContinuousDTMF('keyboard');
+            }
+        });
+
+        /* =========================================================================
+           7. ИНТЕРФЕЙС СКРЫТОГО АРХИВА ЗАПИСЕЙ
+           ========================================================================= */
+        const archiveModal = document.getElementById('archive-modal');
+        const archiveList = document.getElementById('archive-list');
+        const archiveCount = document.getElementById('archive-count');
+        const closeArchiveBtn = document.getElementById('close-archive-btn');
+
+        const deleteConfirmModal = document.getElementById('delete-confirm-modal');
+        const deleteConfirmText = document.getElementById('delete-confirm-text');
+        const cancelDeleteBtn = document.getElementById('cancel-delete-btn');
+        const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
+
+        let activeObjectURLs = [];
+        let pendingDeleteId = null;
+
+        /**
+         * Освобождает созданные Object URLs для предотвращения утечек памяти
+         */
+        function revokeActiveURLs() {
+            activeObjectURLs.forEach(url => {
+                try { URL.revokeObjectURL(url); } catch (e) {}
+            });
+            activeObjectURLs = [];
+        }
+
+        /**
+         * Форматирует дату в вид ГГГГ-ММ-ДД ЧЧ:ММ
+         */
+        function formatDateTime(timestamp) {
+            const d = new Date(timestamp);
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+
+        /**
+         * Форматирует длительность в вид ММ:СС
+         */
+        function formatDuration(totalSeconds) {
+            const mins = Math.floor(totalSeconds / 60);
+            const secs = totalSeconds % 60;
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        /**
+         * Определяет расширение файла по MIME-типу
+         */
+        function getFileExtension(mimeType) {
+            if (!mimeType) return 'webm';
+            if (mimeType.includes('mp4')) return 'mp4';
+            if (mimeType.includes('ogg')) return 'ogg';
+            return 'webm';
+        }
+
+        /**
+         * Очищает имя файла от запрещённых символов
+         */
+        function sanitizeFilename(name) {
+            return (name || 'recording').replace(/[<>:"/\\|?*]+/g, '_').trim() || 'recording';
+        }
+
+        /**
+         * Открывает модальное окно архива и загружает список записей
+         */
+        async function openArchiveModal() {
+            archiveModal.classList.remove('hidden');
+            archiveModal.classList.add('flex');
+            await renderArchiveList();
+        }
+
+        /**
+         * Закрывает модальное окно архива и останавливает воспроизведение
+         */
+        function closeArchiveModal() {
+            archiveModal.querySelectorAll('audio').forEach(audio => {
+                try { audio.pause(); } catch (e) {}
+            });
+            revokeActiveURLs();
+            archiveModal.classList.add('hidden');
+            archiveModal.classList.remove('flex');
+        }
+
+        closeArchiveBtn.addEventListener('click', closeArchiveModal);
+
+        /**
+         * Открывает окно подтверждения удаления записи
+         */
+        function openDeleteConfirm(id, title) {
+            pendingDeleteId = id;
+            deleteConfirmText.textContent = `Запись «${title}» будет удалена без возможности восстановления.`;
+            deleteConfirmModal.classList.remove('hidden');
+            deleteConfirmModal.classList.add('flex');
+        }
+
+        function closeDeleteConfirm() {
+            pendingDeleteId = null;
+            deleteConfirmModal.classList.add('hidden');
+            deleteConfirmModal.classList.remove('flex');
+        }
+
+        cancelDeleteBtn.addEventListener('click', closeDeleteConfirm);
+
+        confirmDeleteBtn.addEventListener('click', async () => {
+            if (pendingDeleteId !== null) {
+                try {
+                    await deleteRecordingFromDB(pendingDeleteId);
+                } catch (err) {
+                    // Игнорируем ошибку удаления
+                }
+                closeDeleteConfirm();
+                await renderArchiveList();
+            }
+        });
+
+        /**
+         * Рендерит список всех сохранённых аудиозаписей
+         */
+        async function renderArchiveList() {
+            revokeActiveURLs();
+            archiveList.innerHTML = '';
+
+            let recordings = [];
+            try {
+                recordings = await getAllRecordingsFromDB();
+            } catch (err) {
+                archiveCount.textContent = 'Ошибка загрузки базы данных';
+                return;
+            }
+
+            archiveCount.textContent = recordings.length === 0
+                ? 'Записей пока нет'
+                : `Всего записей: ${recordings.length}`;
+
+            if (recordings.length === 0) {
+                const emptyBox = document.createElement('div');
+                emptyBox.className = 'text-center py-16 px-4 rounded-2xl bg-slate-900/70 border border-slate-800/80';
+                emptyBox.innerHTML = `
+                    <div class="text-4xl mb-3 opacity-60">🎙️</div>
+                    <p class="text-slate-300 font-medium">Архив пуст</p>
+                    <p class="text-slate-500 text-sm mt-1">Сохранённые аудиозаписи появятся здесь.</p>
+                `;
+                archiveList.appendChild(emptyBox);
+                return;
+            }
+
+            recordings.forEach((rec) => {
+                const audioUrl = URL.createObjectURL(rec.blob);
+                activeObjectURLs.push(audioUrl);
+
+                const card = document.createElement('article');
+                card.className = 'bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg space-y-3';
+
+                // Верхняя строка: редактируемое название и метаданные
+                const topRow = document.createElement('div');
+                topRow.className = 'flex items-start justify-between gap-2';
+
+                const titleWrap = document.createElement('div');
+                titleWrap.className = 'flex-1 min-w-0';
+
+                const titleInput = document.createElement('input');
+                titleInput.type = 'text';
+                titleInput.value = rec.title;
+                titleInput.setAttribute('aria-label', 'Название записи');
+                titleInput.className = 'w-full bg-slate-950/70 hover:bg-slate-950 focus:bg-slate-950 border border-slate-800 focus:border-amber-500 rounded-xl px-3 py-1.5 text-sm sm:text-base font-medium text-white outline-none transition';
+
+                const saveTitle = async () => {
+                    const trimmed = titleInput.value.trim() || `Запись #${rec.number}`;
+                    titleInput.value = trimmed;
+                    if (trimmed !== rec.title) {
+                        rec.title = trimmed;
+                        try {
+                            await updateRecordingTitleInDB(rec.id, trimmed);
+                        } catch (err) {}
+                    }
+                };
+
+                titleInput.addEventListener('blur', saveTitle);
+                titleInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        titleInput.blur();
+                    }
+                });
+
+                const metaRow = document.createElement('div');
+                metaRow.className = 'flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 mt-1.5 px-1';
+                metaRow.innerHTML = `
+                    <span>⏱ ${formatDuration(rec.duration || 0)}</span>
+                    <span>📅 ${formatDateTime(rec.createdAt)}</span>
+                `;
+
+                titleWrap.appendChild(titleInput);
+                titleWrap.appendChild(metaRow);
+                topRow.appendChild(titleWrap);
+
+                // Аудиоплеер (работает независимо от состояния кнопки звука калькулятора)
+                const audioEl = document.createElement('audio');
+                audioEl.controls = true;
+                audioEl.preload = 'metadata';
+                audioEl.src = audioUrl;
+                audioEl.className = 'w-full';
+
+                // Панель действий: Скачать и Удалить
+                const actionsRow = document.createElement('div');
+                actionsRow.className = 'flex items-center justify-end gap-2 pt-1';
+
+                const downloadBtn = document.createElement('button');
+                downloadBtn.type = 'button';
+                downloadBtn.className = 'px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xs sm:text-sm font-medium text-slate-200 transition flex items-center gap-1.5';
+                downloadBtn.innerHTML = '<span>⬇</span><span>Скачать</span>';
+                downloadBtn.addEventListener('click', () => {
+                    const ext = getFileExtension(rec.mimeType);
+                    const a = document.createElement('a');
+                    a.href = audioUrl;
+                    a.download = `${sanitizeFilename(rec.title)}.${ext}`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                });
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.type = 'button';
+                deleteBtn.className = 'px-3.5 py-2 rounded-xl bg-red-950/70 hover:bg-red-900/80 border border-red-900/60 active:scale-95 text-xs sm:text-sm font-medium text-red-300 transition flex items-center gap-1.5';
+                deleteBtn.innerHTML = '<span>🗑</span><span>Удалить</span>';
+                deleteBtn.addEventListener('click', () => {
+                    openDeleteConfirm(rec.id, rec.title);
+                });
+
+                actionsRow.appendChild(downloadBtn);
+                actionsRow.appendChild(deleteBtn);
+
+                card.appendChild(topRow);
+                card.appendChild(audioEl);
+                card.appendChild(actionsRow);
+                archiveList.appendChild(card);
+            });
+        }
+
+        // Инициализация дисплея
+        updateDisplay();
+    </script>
+</body>
+</html>
